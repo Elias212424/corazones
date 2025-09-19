@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Corazones Bonitos</title>
+  <style>
+    :root{
+      --bg1: #ff9a9e;
+      --bg2: #fad0c4;
+      --glass: rgba(255,255,255,0.12);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{
+      display:flex;align-items:center;justify-content:center;
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      overflow:hidden;color:#fff;
+    }
+
+    .app{
+      width:min(1100px,95%);height:min(700px,85%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border-radius:20px;padding:28px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,0.18);
+      backdrop-filter: blur(6px);
+      display:flex;flex-direction:column;gap:12px;overflow:hidden;
+    }
+
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:1.6rem;letter-spacing:0.4px}
+    p.subtitle{margin:0;opacity:0.9}
+
+    .controls{display:flex;gap:8px;align-items:center}
+    button{background:var(--glass);border:1px solid rgba(255,255,255,0.08);color:#fff;padding:8px 12px;border-radius:12px;cursor:pointer}
+    button:active{transform:translateY(1px)}
+
+    .stage{flex:1;position:relative;overflow:hidden;border-radius:12px;border:1px dashed rgba(255,255,255,0.04);background:transparent}
+
+    /* corazón */
+    .heart{
+      position:absolute;transform:translate(-50%,-50%) scale(1);
+      width:60px;height:60px;
+      pointer-events:none; /* no bloquear clicks */
+      animation-name:floatUp, beat;
+      animation-timing-function:linear, ease-in-out;
+      animation-iteration-count:1, infinite;
+      will-change:transform, opacity;
+      filter:drop-shadow(0 6px 18px rgba(0,0,0,0.18));
+    }
+
+    .heart .shape{
+      position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);
+      width:60%;height:60%;background:var(--accent, #ff6b81);border-radius:20% 20% 0 0;
+      box-shadow:inset -6px -8px 20px rgba(255,255,255,0.08);
+    }
+    .heart .shape::before, .heart .shape::after{
+      content:'';position:absolute;width:100%;height:100%;background:inherit;border-radius:50%;
+      left:0;top:-50%;
+    }
+    .heart .shape::after{left:-50%;top:0}
+
+    @keyframes floatUp{
+      0%{opacity:0; transform:translate(-50%,-50%) scale(0.7)}
+      10%{opacity:1}
+      100%{opacity:0; transform:translate(-50%,-150vh) scale(1.2)}
+    }
+
+    @keyframes beat{
+      0%{transform:rotate(45deg) scale(1)}
+      40%{transform:rotate(45deg) scale(1.08)}
+      100%{transform:rotate(45deg) scale(1)}
+    }
+
+    /* pequeñas decoraciones */
+    .message{position:absolute;left:50%;top:12%;transform:translateX(-50%);text-align:center}
+    .message h2{margin:0;font-size:2.2rem;line-height:1}
+    .message p{margin:6px 0 0 0;opacity:0.95}
+
+    footer{display:flex;align-items:center;justify-content:space-between;padding-top:8px}
+    .hint{opacity:0.9;font-size:0.9rem}
+
+    /* Responsiveness */
+    @media (max-width:600px){
+      .app{padding:16px}
+      .message h2{font-size:1.4rem}
+      .heart{width:44px;height:44px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Corazones Bonitos</h1>
+        <p class="subtitle">Haz clic o toca cualquier parte — ¡lluvia de corazones!</p>
+      </div>
+      <div class="controls">
+        <button id="toggleAuto">Parar auto</button>
+        <button id="clear">Borrar</button>
+        <button id="changeTheme">Cambiar tema</button>
+      </div>
+    </header>
+
+    <div class="stage" id="stage">
+      <div class="message" aria-hidden="true">
+        <h2>🌸 Llueve amor</h2>
+        <p>Toca o haz click y verás corazones subir y latir.</p>
+      </div>
+    </div>
+
+    <footer>
+      <div class="hint">Consejo: mantén pulsado para muchos corazones.</div>
+      <div>Hecho con ❤️</div>
+    </footer>
+  </div>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const toggleAutoBtn = document.getElementById('toggleAuto');
+    const clearBtn = document.getElementById('clear');
+    const changeThemeBtn = document.getElementById('changeTheme');
+
+    let autoSpawn = true;
+    let autoInterval = null;
+    let themeIndex = 0;
+    const themes = [
+      ['#ff9a9e','#fad0c4','#ff6b81'],
+      ['#a18cd1','#fbc2eb','#8ec5ff'],
+      ['#fbc2eb','#a6c1ee','#ff9f80'],
+      ['#fddb92','#d1fdff','#ffd15c']
+    ];
+
+    function setTheme(i){
+      const t = themes[i%themes.length];
+      document.documentElement.style.setProperty('--bg1', t[0]);
+      document.documentElement.style.setProperty('--bg2', t[1]);
+      document.documentElement.style.setProperty('--accent', t[2]);
+    }
+    setTheme(0);
+
+    function spawnHeart(xPercent=null, yPercent=null, size=null){
+      const heart = document.createElement('div');
+      heart.className = 'heart';
+
+      const left = (xPercent===null) ? (Math.random()*90 + 5) : xPercent;
+      const top = (yPercent===null) ? (Math.random()*90 + 5) : yPercent;
+      const sz = size || (Math.random()*36 + 24);
+      const duration = Math.random()*3 + 5;
+      const delay = Math.random()*0.6;
+
+      heart.style.left = left + '%';
+      heart.style.top = top + '%';
+      heart.style.width = sz + 'px';
+      heart.style.height = sz + 'px';
+      heart.style.animationDuration = duration + 's, 0.9s';
+      heart.style.animationDelay = delay + 's, 0s';
+      heart.style.zIndex = 1000;
+
+      const hue = Math.floor(Math.random()*30)-10;
+      heart.innerHTML = `<div class="shape" style="filter: hue-rotate(${hue}deg)"></div>`;
+
+      stage.appendChild(heart);
+
+      setTimeout(()=>{
+        heart.remove();
+      }, (duration+delay)*1000 + 200);
+    }
+
+    // click / touch handlers
+    let holdTimer = null;
+    function pointerDown(e){
+      const rect = stage.getBoundingClientRect();
+      const x = ((e.touches ? e.touches[0].clientX : e.clientX) - rect.left) / rect.width * 100;
+      const y = ((e.touches ? e.touches[0].clientY : e.clientY) - rect.top) / rect.height * 100;
+      spawnHeart(x, y, 48);
+
+      holdTimer = setInterval(()=>spawnHeart(x, y, Math.random()*40+20), 160);
+    }
+    function pointerUp(){
+      if(holdTimer) clearInterval(holdTimer);
+      holdTimer = null;
+    }
+
+    stage.addEventListener('mousedown', pointerDown);
+    stage.addEventListener('touchstart', pointerDown);
+    window.addEventListener('mouseup', pointerUp);
+    window.addEventListener('touchend', pointerUp);
+
+    function startAuto(){
+      if(autoInterval) clearInterval(autoInterval);
+      autoInterval = setInterval(()=>{
+        if(!autoSpawn) return;
+        const n = Math.random()*3 + 1;
+        for(let i=0;i<Math.round(n);i++) spawnHeart();
+      }, 800);
+    }
+    startAuto();
+
+    toggleAutoBtn.addEventListener('click', ()=>{
+      autoSpawn = !autoSpawn;
+      toggleAutoBtn.textContent = autoSpawn ? 'Parar auto' : 'Iniciar auto';
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      document.querySelectorAll('.heart').forEach(h=>h.remove());
+    });
+
+    changeThemeBtn.addEventListener('click', ()=>{
+      themeIndex++;
+      setTheme(themeIndex);
+    });
+
+    window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); document.querySelectorAll('.heart').forEach(h=>h.remove()); } });
+
+    stage.setAttribute('aria-hidden','true');
+  </script>
+</body>
+</html>
